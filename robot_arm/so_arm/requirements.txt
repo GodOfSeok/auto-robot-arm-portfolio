@@ -1,0 +1,8 @@
+# 팔 Pi에 설치할 파이썬 라이브러리
+#   pip install -r requirements.txt
+# rclpy, std_msgs 는 pip가 아니라 ROS2 Humble 설치에 들어 있다.
+# soarm 은 이 폴더의 soarm/ (실습 라이브러리를 복사해서 고친 것) 을 쓴다 → 따로 설치하지 않는다.
+pyserial>=3.5
+opencv-python
+numpy
+# 시험 (PC 에서): pytest

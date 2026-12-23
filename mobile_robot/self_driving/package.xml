@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<!-- 패키지 이름표: 이름, 설명, 필요한 다른 패키지(의존성) -->
+<package format="3">
+  <name>self_driving</name>
+  <version>0.1.0</version>
+  <description>자율주행 기준본: 노란 차선 따라가기(PID) + YOLO 교통 표지판·신호등 판단 + 주차</description>
+  <maintainer email="team@example.com">auto-robot-arm team</maintainer>
+  <license>Proprietary</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>cv_bridge</exec_depend>
+  <!-- 아래는 로봇 컨테이너(강사님 작업공간)에 들어 있는 패키지 -->
+  <exec_depend>interfaces</exec_depend>
+  <exec_depend>ros_robot_controller_msgs</exec_depend>
+  <exec_depend>peripherals</exec_depend>
+  <exec_depend>controller</exec_depend>
+  <exec_depend>yolov5_ros2</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

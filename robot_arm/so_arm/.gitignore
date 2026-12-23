@@ -1,0 +1,12 @@
+# 실행 기록과 튜닝용 사진 (각자 컴퓨터에만)
+logs/
+snapshots/
+
+# 팔마다 다른 값 (캘리브레이션 · 자세 · 그리퍼 기준 · 카메라 영역). 각 팔 Pi 에만
+data/
+project/
+*.jpg
+*.png
+
+# 컨테이너 안에서 pip --target 으로 깐 것 (onnxruntime 등)
+.pydeps/

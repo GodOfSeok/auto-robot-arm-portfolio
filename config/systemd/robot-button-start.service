@@ -1,0 +1,20 @@
+[Unit]
+Description=Persistent robot board-button listener and web UI
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+Conflicts=start_node.service
+
+[Service]
+Type=simple
+User=pi
+SupplementaryGroups=docker
+ExecStartPre=/usr/bin/docker start IntelPi
+ExecStart=/usr/bin/docker exec -u ubuntu -w /home/ubuntu -e HOME=/home/ubuntu IntelPi /bin/zsh -ic "cd /home/ubuntu/ros2_ws && source install/setup.zsh && exec python3 -u /home/ubuntu/ros2_ws/web_ui/web_ui.py --button-start"
+ExecStop=-/usr/bin/docker exec -u ubuntu IntelPi /usr/bin/pkill -INT -f "^python3 -u /home/ubuntu/ros2_ws/web_ui/web_ui.py --button-start$"
+TimeoutStopSec=70
+# 실패나 사용자 정지 뒤 스스로 다시 준비하지 않는다.
+Restart=no
+
+[Install]
+WantedBy=multi-user.target

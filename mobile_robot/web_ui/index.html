@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>차 · 팔 조종판</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --card: #ffffff; --text: #1d2330; --muted: #6b7280; --line: #e3e5ea;
+    --ok: #16a34a; --bad: #dc2626; --warn: #d97706; --accent: #2563eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111418; --card: #1b2027; --text: #e7eaee; --muted: #9aa3ae; --line: #2b323c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif; }
+  header { padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
+  header h1 { font-size: 18px; margin: 0; }
+  .pill { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: var(--line); color: var(--muted); }
+  .pill.on { background: var(--ok); color: #fff; }
+  main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; padding: 0 16px 16px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .card h2 { font-size: 14px; margin: 0 0 8px; color: var(--muted); font-weight: 600; }
+  .video { position: relative; background: #000; border-radius: 8px; overflow: hidden; aspect-ratio: 4 / 3; }
+  .video img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .video .empty { position: absolute; inset: 0; display: grid; place-items: center; color: #aaa; font-size: 14px; text-align: center; padding: 16px; }
+  .rec-badge { position: absolute; top: 10px; left: 10px; background: var(--bad); color: #fff; font-size: 12px;
+               padding: 3px 8px; border-radius: 6px; display: none; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+  button { font: inherit; font-size: 15px; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line);
+           background: var(--card); color: var(--text); cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.go { background: var(--ok); border-color: var(--ok); color: #fff; }
+  button.stop { background: var(--warn); border-color: var(--warn); color: #fff; }
+  button.estop { background: var(--bad); border-color: var(--bad); color: #fff; font-weight: 700; width: 100%; padding: 16px; font-size: 18px; }
+  select, label { font: inherit; font-size: 14px; }
+  select { padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  ul.status { list-style: none; margin: 0; padding: 0; }
+  ul.status li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  ul.status li:last-child { border-bottom: 0; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); } .muted { color: var(--muted); }
+  .hint { font-size: 13px; color: var(--bad); margin-top: 8px; white-space: pre-line; }
+  pre.log { margin: 0; height: 42vh; min-height: 220px; overflow: auto; font-size: 12px; line-height: 1.45; white-space: pre-wrap;
+            word-break: break-all; background: var(--bg); padding: 8px; border-radius: 8px; }
+  .act-now { font-size: 20px; font-weight: 700; padding: 4px 0 8px; }
+  ul.acts { list-style: none; margin: 0; padding: 0; max-height: 26vh; overflow: auto; font-size: 13px; }
+  ul.acts li { padding: 3px 0; border-top: 1px solid var(--line); }
+  ul.acts .t { color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .chip { font-size: 13px; padding: 6px 10px; }
+  .chip.on { outline: 2px solid var(--accent); font-weight: 700; }
+  .files a { color: var(--accent); font-size: 14px; }
+  .files li { padding: 4px 0; font-size: 14px; }
+  .files ul { margin: 0; padding-left: 18px; }
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #222; color: #fff;
+           padding: 8px 14px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; }
+  .stack { display: grid; gap: 12px; align-content: start; }
+  #course { width: 100%; max-width: 520px; display: block; cursor: crosshair; border-radius: 8px; }
+  ul.issues { list-style: none; margin: 10px 0 0; padding: 0; }
+  ul.issues li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  ul.issues img { width: 96px; height: 72px; object-fit: cover; border-radius: 6px; background: #000; flex: none; }
+  ul.issues .meta { flex: 1; min-width: 0; }
+  ul.issues button { font-size: 13px; padding: 6px 10px; }
+  /* ── 🚗 | 🦾 반반 화면 (계기판처럼: 어두운 바탕 · 큰 글씨 · 색은 상태에만) ── */
+  .cockpit { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 16px 12px; }
+  @media (max-width: 860px) { .cockpit { grid-template-columns: 1fr; } }
+  .pane { background: #0b0d10; color: #f2f4f7; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; }
+  .pane .video { border-radius: 0; aspect-ratio: 4 / 3; }
+  .pane-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13px; letter-spacing: .04em; color: #9aa3ae; }
+  .pane-head b { color: #f2f4f7; font-size: 15px; letter-spacing: 0; }
+  .pane-head .sp { flex: 1; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #4b5563; display: inline-block; }
+  .dot.live { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+  .dot.stale { background: #f59e0b; }
+  .overlay { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 8px; align-items: flex-end;
+             pointer-events: none; }
+  .big { font-size: 26px; font-weight: 700; line-height: 1.1; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+  .big.ok { color: #4ade80; } .big.warn { color: #fbbf24; } .big.bad { color: #f87171; } .big.muted { color: #9aa3ae; }
+  .sig { margin-left: auto; font-size: 13px; font-weight: 700; padding: 6px 12px; border-radius: 99px; white-space: nowrap;
+         background: rgba(255,255,255,.12); color: #e5e7eb; letter-spacing: .06em; }
+  .sig.slow { background: #b45309; color: #fff; } .sig.stop { background: #dc2626; color: #fff; }
+  .sig.go { background: #16a34a; color: #fff; } .sig.fail { background: #7c3aed; color: #fff; }
+  .steps { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 12px 14px 4px; }
+  .step { text-align: center; font-size: 12px; color: #6b7280; }
+  .step i { display: block; height: 4px; border-radius: 2px; background: #1f2937; margin-bottom: 6px; }
+  .step.done { color: #9aa3ae; } .step.done i { background: #374151; }
+  .step.now { color: #f2f4f7; font-weight: 700; } .step.now i { background: #3b82f6; box-shadow: 0 0 8px #3b82f6; }
+  .step.now.bad i { background: #a855f7; box-shadow: 0 0 8px #a855f7; }
+  .armlog { list-style: none; margin: 0; padding: 4px 14px 12px; font-size: 12px; color: #9aa3ae; max-height: 92px; overflow: auto; }
+  .armlog li { padding: 2px 0; } .armlog .t { color: #6b7280; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .pane .empty { color: #6b7280; }
+  /* 🚦 관문 띠: 반반 화면 아래, 같은 어두운 계기판 */
+  .gatebar { margin: 0 16px 12px; background: #0b0d10; color: #f2f4f7; border-radius: 16px; padding: 12px 16px;
+             display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+  .gatebar .g-title { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .gatebar .g-mode { display: flex; align-items: center; gap: 10px; }
+  .gmode { font-size: 15px; font-weight: 700; padding: 6px 14px; border-radius: 99px; letter-spacing: .04em; transition: background .2s; }
+  .gmode.off { background: #1f2937; color: #9aa3ae; } .gmode.go { background: #16a34a; color: #fff; }
+  .gmode.slow { background: #b45309; color: #fff; } .gmode.stop { background: #dc2626; color: #fff; }
+  .gatebar .g-left { font-size: 13px; color: #9aa3ae; font-variant-numeric: tabular-nums; }
+  .gatebar .g-flow { display: flex; align-items: baseline; gap: 6px; }
+  .gatebar .g-flow .num { font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; min-width: 3.2ch; text-align: right; }
+  .gatebar .g-flow .lbl { font-size: 12px; color: #6b7280; }
+  .gatebar .g-flow .arrow { color: #6b7280; margin: 0 4px; }
+  .gatebar .g-hint { flex-basis: 100%; font-size: 13px; color: #fbbf24; }
+  .gatebar .g-hint:empty { display: none; }
+  .gauges { display: grid; grid-template-columns: repeat(3, 1fr); padding: 12px 14px 14px; gap: 8px; flex: 1; align-content: center; }
+  .gauges > div { text-align: center; }
+  .depthrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; padding: 0 14px 12px; font-size: 13px; color: #9aa3ae; }
+  .depthrow b { color: #f2f4f7; font-weight: 600; }
+  .depthrow .dc { font-variant-numeric: tabular-nums; }
+  .depthrow .di { display: flex; flex-wrap: wrap; gap: 6px; }
+  .depthrow .chip { background: #1f2937; color: #f2f4f7; border-radius: 999px; padding: 2px 9px; font-variant-numeric: tabular-nums; }
+  .depthrow .chip.park { background: #185FA5; }
+  .parkrow[hidden] { display: none; }
+  .parkrow .pnum { font-size: 20px; font-weight: 300; color: #f2f4f7; font-variant-numeric: tabular-nums; }
+  .parkrow .chip.depth { background: #185FA5; }
+  .parkrow .chip.cross { background: #6b4e16; }
+  .parkrow .chip.done { background: #166534; }
+  .gauges .num { display: block; font-size: 30px; font-weight: 300; font-variant-numeric: tabular-nums; color: #f2f4f7; }
+  .gauges .unit { font-size: 12px; color: #6b7280; }
+  .steerbar { position: relative; height: 4px; background: #1f2937; border-radius: 2px; margin: 6px auto 0; width: 80%; }
+  .steerbar i { position: absolute; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: #3b82f6; left: calc(50% - 4px); transition: left .3s; }
+  .labels { display: flex; flex-wrap: wrap; gap: 6px; }
+  .labels button { font-size: 13px; padding: 7px 11px; border-radius: 99px; }
+  .labels button.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .labels button .n { opacity: .7; font-weight: 400; margin-left: 4px; }
+  /* 넓은 화면: 오른쪽 칸을 화면에 고정해서 카메라를 보면서 로그·상태를 같이 본다 */
+  @media (min-width: 861px) {
+    .stack.side { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🚗 차 · 🦾 팔 조종판</h1>
+  <span id="runPill" class="pill">꺼짐</span>
+  <span id="fakePill" class="pill" hidden>가짜 모드</span>
+</header>
+
+<!-- 반반 화면: 왼쪽 = 차 카메라, 오른쪽 = 로봇팔 카메라 (팔이 차 위 바구니를 보고 공을 넣는 장면) -->
+<section class="cockpit">
+  <div class="pane">
+    <div class="pane-head"><span id="carDot" class="dot"></span><b>🚗 자율주행 차</b><span class="sp"></span><span id="carSrc">카메라 없음</span></div>
+    <div class="video">
+      <img id="cam" src="/stream" alt="차 카메라 화면">
+      <div id="camEmpty" class="empty">카메라 화면이 아직 없어요.<br>▶ 실행을 누르면 카메라도 같이 켜져요.</div>
+      <span id="recBadge" class="rec-badge">● REC 0초</span>
+      <div class="overlay"><div id="carBig" class="big muted">대기</div><span id="carState" class="sig" hidden></span></div>
+    </div>
+    <div class="gauges">
+      <div><span id="gSpeed" class="num">–</span><span class="unit">m/s 속도</span></div>
+      <div><span id="gSteer" class="num">–</span><span class="unit">핸들</span><div class="steerbar"><i id="gSteerBar"></i></div></div>
+      <div><span id="gTime" class="num">–</span><span class="unit">주행 시간</span></div>
+    </div>
+    <!-- 🟦 깊이 카메라: YOLO 상자 안 깊이로 잰 물체까지 거리 (앞 m · 옆 m), 화면 가운데 거리 -->
+    <div class="depthrow" title="깊이 카메라로 잰 거리. 앞 = 카메라에서 앞쪽, 좌/우 = 화면 가운데에서 옆으로">
+      <b>🟦 깊이</b><span id="depthCenter" class="dc">앞 가운데 –</span><span id="depthItems" class="di">물체 없음</span>
+    </div>
+    <!-- 🅿️ ⑤ 주차 판단: self_driving 의 [P접근] 로그에서 읽음. ⑤ 에 들어가야 보임 -->
+    <div id="parkRow" class="depthrow parkrow" hidden title="⑤ 주차 판단: 어떤 기준으로 주차 자리를 정했고 얼마나 남았는지">
+      <b>🅿️ 주차</b><span id="parkBasis" class="chip">찾는 중</span><span id="parkLeft" class="pnum">–</span><span id="parkInfo" class="dc"></span>
+    </div>
+  </div>
+  <div class="pane">
+    <div class="pane-head"><span id="armDot" class="dot"></span><b>🦾 로봇팔</b><span id="gatePill" class="sig" style="margin-left:6px;font-size:11px;padding:3px 8px" hidden></span><span class="sp"></span><span id="armAge">연결 안 됨</span></div>
+    <div class="video">
+      <img id="armCam" src="/stream/arm" alt="로봇팔 카메라 화면">
+      <div id="armEmpty" class="empty">로봇팔 화면이 아직 없어요.<br>팔 Pi 에서 run.py 를 켜면 여기에 보여요<br>(ROS_DOMAIN_ID 가 차와 같아야 해요)</div>
+      <div class="overlay"><div id="armBig" class="big muted">대기</div><span id="armSig" class="sig" hidden></span></div>
+    </div>
+    <div class="steps" id="armSteps"></div>
+    <ul class="armlog" id="armLog"></ul>
+  </div>
+</section>
+
+<!-- 🚦 차↔팔 관문 (common/arm_gate): 팔 신호대로 바퀴 명령을 통과 · 감속 · 정지. 보기만 함 -->
+<section class="gatebar" aria-label="차와 팔 사이 관문 상태">
+  <div class="g-title"><span id="gateDot" class="dot"></span><b>🚦 차↔팔 관문</b></div>
+  <div class="g-mode"><span id="gateMode" class="gmode off">꺼짐</span><span id="gateLeft" class="g-left"></span></div>
+  <div class="g-flow" title="자율주행이 낸 속도 → 관문을 지나 바퀴로 간 속도 (앞뒤, m/s)">
+    <span class="lbl">자율주행</span><span id="gateIn" class="num">–</span>
+    <span class="arrow">→</span>
+    <span class="lbl">바퀴</span><span id="gateOut" class="num">–</span><span class="lbl">m/s</span>
+  </div>
+  <div id="gateHint" class="g-hint"></div>
+</section>
+
+<main>
+  <div class="stack">
+    <section class="card">
+      <h2>🚗 주행</h2>
+      <div class="row">
+        <select id="mode" title="모드">
+          <option value="drive">🚗 자율주행</option>
+          <option value="arm">🚗🦾 팔과 함께 자율주행 (팔 신호대로 정지·출발)</option>
+          <option value="capture">📸 촬영 모드 (카메라 + 게임패드)</option>
+        </select>
+        <button id="btnPrepare" title="카메라·인식을 미리 켜서 출발 대기 (그다음 ▶ 실행이나 Button1 을 누르면 몇 초 안에 출발)">⏳ 준비</button>
+        <button id="btnStart" class="go">▶ 실행</button>
+        <button id="btnStop" class="stop">■ 정지</button>
+        <button id="btnAutoPrep" title="켜 두면 카메라 · 인식 · 자율주행을 미리 켜서 출발 대기 (누르면 몇 초 안에 출발). 끄면 배터리 · CPU 를 아끼고, 누를 때 켜기부터 해서 약 15초">🔁 미리 켜기</button>
+      </div>
+      <div class="muted" id="startNote" aria-live="polite"></div>
+      <div class="row" id="driveOpts">
+        <select id="model" title="표지판 모델">
+          <option value="custom">우리 모델 (traffic_sign_custom)</option>
+          <option value="original">강사님 원본 모델</option>
+        </select>
+        <label><input type="checkbox" id="lineOnly"> 선만 따라가기</label>
+        <select id="speed" title="주행 속도 (m/s). 0.1 = 지금까지 쓰던 기본. 조금씩 올려 보기">
+          <option value="0.1">속도 0.10 (기본)</option>
+          <option value="0.15">속도 0.15</option>
+          <option value="0.2">속도 0.20</option>
+          <option value="0.25">속도 0.25</option>
+          <option value="0.3">속도 0.30</option>
+          <option value="0.35">속도 0.35</option>
+          <option value="0.4">속도 0.40</option>
+          <option value="0.45">속도 0.45</option>
+          <option value="0.5">속도 0.50</option>
+          <option value="0.55">속도 0.55</option>
+          <option value="0.6">속도 0.60</option>
+          <option value="0.65">속도 0.65</option>
+          <option value="0.7">속도 0.70</option>
+          <option value="0.75">속도 0.75</option>
+          <option value="0.8">속도 0.80</option>
+          <option value="0.85">속도 0.85</option>
+          <option value="0.9">속도 0.90</option>
+          <option value="0.95">속도 0.95</option>
+          <option value="1">속도 1.00 (최대)</option>
+        </select>
+        <input id="runVersion" placeholder="버전 (예: v2모델 · 주차수정)" maxlength="30" size="22"
+               title="주행 기록 이름에 붙는 버전. 다음에도 기억함"
+               style="font:inherit;font-size:14px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)">
+      </div>
+      <div class="row" id="extraOpts">
+        <input id="runExtra" placeholder="추가 설정 (예: cross_stop_dist:=0.25 start_light_check:=false) — 비우면 기본값"
+               title="launch 인자. 이름:=값 을 띄어쓰기로 여러 개. 주행 기록 · 사건 기록에 같이 남음. 다음에도 기억함"
+               style="font:inherit;font-size:14px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);flex:1;min-width:220px">
+        <button type="button" class="chip" data-arg="steer_limit:=0.1" title="핸들 최대 세기를 예전 값(0.1)으로">핸들 0.1</button>
+        <button type="button" class="chip" data-arg="cross_stop_dist:=0.25" title="횡단보도 앞 25cm 에서 정지 (기본 30cm)">정지 25cm</button>
+        <button type="button" class="chip" data-arg="start_light_check:=false" title="출발 전 신호 확인 끄기 (바로 출발)">출발 신호 확인 끔</button>
+        <button type="button" id="btnExtraClear" title="추가 설정 비우기 (기본값으로)">지우기</button>
+      </div>
+      <div class="row">
+        <button id="btnRec">⏺ 녹화 시작</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>📍 사건 기록 — 문제가 생기면 지도에서 차 위치를 누르고 기록 (키보드 M)</h2>
+      <svg id="course" viewBox="0 0 680 540" role="img" aria-label="코스 지도. 눌러서 차 위치 고르기"></svg>
+      <div class="row" style="font-size:14px">위치: <b id="whereText" class="muted">지도를 눌러 차가 있던 곳 고르기</b></div>
+      <div class="row">
+        <select id="issueKind" title="무슨 문제"></select>
+        <input id="issueMemo" placeholder="무슨 일이 있었는지 (선택)" size="28"
+               style="font:inherit;font-size:14px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);flex:1;min-width:180px">
+      </div>
+      <div class="row">
+        <button id="btnIssue" class="go">📍 지금 순간 기록</button>
+        <a href="/issues.zip" style="color:var(--accent);font-size:14px">⬇ 사건 기록 전체 zip (Claude 에게 보여 주기)</a>
+        <button id="btnIssueClear" title="저장된 사건 기록을 모두 지움">🗑 기록 초기화</button>
+      </div>
+      <ul id="issueList" class="issues"></ul>
+    </section>
+
+    <section class="card">
+      <h2>🏁 주행 기록 — 🚗 자율주행 ▶ 실행부터 끝날 때까지 자동 저장 (날짜_시각_버전)</h2>
+      <div id="runNow" class="muted" style="font-size:14px">지금 기록 중인 주행 없음</div>
+      <ul id="runList" class="issues"></ul>
+    </section>
+
+    <section class="card">
+      <h2>학습용 사진 (그림 없는 원본 카메라 → jpg)</h2>
+      <div class="labels" id="labelBtns"></div>
+      <div class="row muted" style="font-size:13px">우회전 표지판 = 표지판이 보이는 장면 · 모서리 우회전 = 표지판 없이 코스 모서리를 도는 장면 (따로 찍기)</div>
+      <div class="row">
+        <input id="labelCustom" placeholder="다른 라벨 직접 입력 (영어)" size="18"
+               style="font:inherit;font-size:14px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)">
+      </div>
+      <div class="row">
+        <button id="btnOne">📸 1장</button>
+        <button id="btnBurst">📸 10장 연속</button>
+        <button id="btnAuto">🔁 자동 촬영 켜기</button>
+      </div>
+      <div class="row muted" style="font-size:13px" id="photoInfo">-</div>
+      <div class="row" style="font-size:14px" id="photoCounts"></div>
+      <div class="row"><a id="zipLink" href="/photos.zip" style="color:var(--accent);font-size:14px">⬇ 사진 전체 zip 내려받기 (Roboflow robot-traffic-project 에 올리기)</a></div>
+    </section>
+  </div>
+
+  <!-- 오른쪽 칸: 스크롤해도 화면에 붙어 있음 (긴급정지 · 상태 · 로그) -->
+  <div class="stack side">
+    <section class="card">
+      <button id="btnEstop" class="estop">⛔ 긴급정지</button>
+    </section>
+
+    <section class="card">
+      <h2>상태</h2>
+      <ul class="status" id="statusList"></ul>
+      <div id="hint" class="hint"></div>
+    </section>
+
+    <section class="card">
+      <h2>🚗 지금 하는 행동</h2>
+      <div id="actNow" class="act-now muted">아직 없음</div>
+      <ul id="actList" class="acts"></ul>
+    </section>
+
+    <section class="card">
+      <h2>로그 (최근)
+        <label class="muted" style="font-size:13px;font-weight:normal;float:right">
+          <input type="checkbox" id="logShort" checked> 숫자 줄 숨기기</label></h2>
+      <pre id="log" class="log"></pre>
+    </section>
+
+    <section class="card files">
+      <h2>녹화 파일 (눌러서 내려받기)</h2>
+      <ul id="files"><li class="muted">아직 없음</li></ul>
+    </section>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.style.opacity = 1;
+  clearTimeout(t._h);
+  t._h = setTimeout(() => (t.style.opacity = 0), 2000);
+}
+
+async function post(path, body) {
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+                                   body: JSON.stringify(body || {}) });
+    const j = await r.json();
+    toast(j.msg);
+  } catch (e) {
+    toast("서버 연결 안 됨");
+  }
+  refresh();
+}
+
+// 버전 칸: 다음에 열어도 기억 (이 브라우저에만 저장)
+try { $("runVersion").value = localStorage.getItem("runVersion") || ""; } catch (e) { /* 저장 안 됨 */ }
+$("runVersion").oninput = () => { try { localStorage.setItem("runVersion", $("runVersion").value); } catch (e) { /* 무시 */ } };
+// ▶ 실행 / ⏳ 준비: 서버는 바로 대답하고 뒤에서 처리 → 진행 단계는 상태(phase)로 계속 보여 줌
+let starting = false;
+async function startRun(prepare) {
+  if (starting) return;
+  starting = true;
+  $("btnStart").disabled = $("btnPrepare").disabled = true;
+  $("startNote").textContent = prepare ? "미리 켜는 중…" : $("mode").value === "capture" ? "촬영 모드 켜는 중…"
+    : "출발 준비 중… 차를 건드리지 마세요 (웹 실행)";
+  const label = prepare ? "⏳ 준비" : "▶ 실행";
+  try {
+    const r = await fetch("/api/start", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: $("mode").value, model: $("model").value, line_only: $("lineOnly").checked,
+                             version: $("runVersion").value, extra: $("runExtra").value, speed: $("speed").value,
+                             prepare }) });
+    const j = await r.json();
+    $("startNote").textContent = `${label} (${new Date().toLocaleTimeString()}): ${j.msg}`;
+    toast(j.msg);
+  } catch (e) {
+    $("startNote").textContent = `${label}: 서버 연결 안 됨`;
+    toast("서버 연결 안 됨");
+  }
+  starting = false;
+  refresh();
+}
+$("btnStart").onclick = () => startRun(false);
+$("btnPrepare").onclick = () => startRun(true);
+// 🔁 미리 켜기 스위치: 지금 상태의 반대로
+let autoOn = true;
+$("btnAutoPrep").onclick = () => post("/api/auto", { on: !autoOn });
+// 속도: 다음에 열어도 기억 (이 브라우저에만)
+try { $("speed").value = localStorage.getItem("runSpeed") || "0.1"; } catch (e) { /* 저장 안 됨 */ }
+$("speed").onchange = () => { try { localStorage.setItem("runSpeed", $("speed").value); } catch (e) { /* 무시 */ } };
+
+// 추가 설정 칸: 기억 + 자주 쓰는 버튼(누르면 넣기/빼기 — 같은 이름은 바꿔 넣음)
+function saveExtra() { try { localStorage.setItem("runExtra", $("runExtra").value); } catch (e) { /* 무시 */ } }
+try { $("runExtra").value = localStorage.getItem("runExtra") || ""; } catch (e) { /* 저장 안 됨 */ }
+$("runExtra").oninput = saveExtra;
+document.querySelectorAll("#extraOpts .chip").forEach((b) => (b.onclick = () => {
+  const arg = b.dataset.arg, key = arg.split(":=")[0];
+  let items = $("runExtra").value.split(/[\s,]+/).filter(Boolean);
+  const had = items.includes(arg);
+  items = items.filter((it) => it.split(":=")[0] !== key);
+  if (!had) items.push(arg);
+  $("runExtra").value = items.join(" "); saveExtra(); markChips();
+}));
+$("btnExtraClear").onclick = () => { $("runExtra").value = ""; saveExtra(); markChips(); };
+function markChips() {
+  const items = $("runExtra").value.split(/[\s,]+/);
+  document.querySelectorAll("#extraOpts .chip").forEach((b) => b.classList.toggle("on", items.includes(b.dataset.arg)));
+}
+$("runExtra").addEventListener("input", markChips);
+markChips();
+$("mode").onchange = () => {
+  const show = $("mode").value !== "capture" ? "flex" : "none";   // drive · arm 은 자율주행 설정을 씀
+  $("driveOpts").style.display = show;
+  $("extraOpts").style.display = show;   // 추가 설정은 자율주행에만
+};
+$("labelBtns").onclick = (e) => { const b = e.target.closest("button"); if (b) post("/api/photo/label", { label: b.dataset.label }); };
+$("labelCustom").onchange = () => { if ($("labelCustom").value) post("/api/photo/label", { label: $("labelCustom").value.trim() }); };
+$("btnOne").onclick = () => post("/api/photo/one");
+$("btnBurst").onclick = () => post("/api/photo/burst");
+$("btnAuto").onclick = () => post("/api/photo/auto");
+$("btnStop").onclick = () => post("/api/stop");
+$("btnEstop").onclick = () => post("/api/estop");
+$("btnRec").onclick = () => post(recording ? "/api/record/stop" : "/api/record/start");
+// 키보드: 스페이스 = 긴급정지, M = 사건 기록
+document.addEventListener("keydown", (e) => {
+  if (["SELECT", "INPUT"].includes(e.target.tagName)) return;
+  if (e.code === "Space") { e.preventDefault(); post("/api/estop"); }
+  if (e.code === "KeyM") { e.preventDefault(); saveIssue(); }
+});
+
+// ───── 사건 기록: 코스 지도 ─────
+let course = { items: [], route: [] };
+let where = null;      // {x, y, label} 지도에서 고른 위치
+let issueList = [];
+const SEG_NAMES = ["아래쪽 길", "왼쪽 길", "위쪽 길", "오른쪽 길", "가운데 길", "주차 칸 (옆으로 들어감)"];  // route 구간 이름
+
+function shapeSvg(it) {
+  const t = `translate(${it.x} ${it.y}) rotate(${it.r || 0})`;
+  switch (it.t) {
+    case "island": return `<rect transform="${t}" x="${-it.w/2}" y="${-it.h/2}" width="${it.w}" height="${it.h}" rx="10" fill="#97C459" stroke="#EF9F27" stroke-width="2"/>`;
+    case "lisland": {
+      const a = -it.w/2, b = it.w/2, c = -it.h/2, d = it.h/2, l = a + 50, r = a + 130, top = d - 75;
+      return `<path transform="${t}" d="M${a+10} ${c} H${b-10} Q${b} ${c} ${b} ${c+10} V${d-10} Q${b} ${d} ${b-10} ${d} H${r} V${top} H${l} V${d-10} Q${l} ${d} ${l-10} ${d} H${a+10} Q${a} ${d} ${a} ${d-10} V${c+10} Q${a} ${c} ${a+10} ${c} Z" fill="#97C459" stroke="#EF9F27" stroke-width="2"/>`;
+    }
+    case "cross": {
+      let s = `<g transform="${t} scale(${it.s || 1})">`;
+      for (let i = 0; i < 5; i++) { const y = -20 + i * 10; s += `<line x1="-15" y1="${y}" x2="15" y2="${y}" stroke="#F1EFE8" stroke-width="3"/>`; }
+      return s + "</g>";
+    }
+    case "arrow": return `<g transform="${t}"><path d="M-12 22 V-8 H14" fill="none" stroke="#F1EFE8" stroke-width="6" stroke-linejoin="round"/><polygon points="12,-18 26,-8 12,2" fill="#F1EFE8"/></g>`;
+    case "light": return `<g transform="${t}"><rect x="-6" y="-12" width="12" height="24" rx="3" fill="#2C2C2A"/><circle cy="-6" r="3" fill="#E24B4A"/><circle r="3" fill="#EF9F27"/><circle cy="6" r="3" fill="#639922"/></g>`;
+    case "psign": return `<g transform="${t}"><rect x="-12" y="-12" width="24" height="24" rx="4" fill="#185FA5"/><text text-anchor="middle" dominant-baseline="central" fill="#E6F1FB" font-size="14" font-weight="600">P</text></g>`;
+    case "arm": return `<g transform="${t}"><rect x="-60" y="-17" width="120" height="34" rx="6" fill="#9FE1CB" stroke="#0F6E56"/><text text-anchor="middle" dominant-baseline="central" fill="#04342C" font-size="14">로봇팔</text></g>`;
+    case "start": return `<rect transform="${t}" x="-10" y="-10" width="20" height="20" rx="4" fill="#D3D1C7" stroke="#2C2C2A"/>`;
+    case "cp": return `<g transform="${t}"><circle r="12" fill="#CECBF6" stroke="#534AB7"/><text text-anchor="middle" dominant-baseline="central" fill="#26215C" font-size="14" font-weight="600">${it.n}</text></g>`;
+  }
+  return "";
+}
+
+function drawCourse() {
+  const order = ["island", "lisland", "cross", "arrow", "light", "psign", "arm", "start"];
+  let h = `<rect x="40" y="60" width="600" height="460" rx="18" fill="#5F5E5A"/>
+           <rect x="50" y="70" width="580" height="440" rx="14" fill="none" stroke="#EF9F27" stroke-width="3"/>`;
+  for (const t of order) course.items.filter((i) => i.t === t).forEach((i) => (h += shapeSvg(i)));
+  if (course.route.length) h += `<polyline points="${course.route.map((p) => p.join(",")).join(" ")}" fill="none" stroke="#D85A30" stroke-width="2.5" stroke-dasharray="6 5"/>`;
+  course.items.filter((i) => i.t === "cp").forEach((i) => (h += shapeSvg(i)));
+  issueList.forEach((it, k) => {   // 예전 사건 위치 (빨간 점, 번호 = 최신부터)
+    if (it.where) h += `<circle cx="${it.where.x}" cy="${it.where.y}" r="7" fill="#E24B4A" opacity=".75"/><text x="${it.where.x + 9}" y="${it.where.y - 8}" fill="#fff" font-size="12">${k + 1}</text>`;
+  });
+  if (where) h += `<circle cx="${where.x}" cy="${where.y}" r="11" fill="none" stroke="#378ADD" stroke-width="3"/><circle cx="${where.x}" cy="${where.y}" r="3" fill="#378ADD"/>`;
+  $("course").innerHTML = h;
+}
+
+function distSeg(px, py, [x1, y1], [x2, y2]) {
+  const L = (x2 - x1) ** 2 + (y2 - y1) ** 2 || 1;
+  const t = Math.max(0, Math.min(1, ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / L));
+  return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+}
+
+function whereLabel(x, y) {
+  const parts = [];
+  let best = null;   // 가장 가까운 경로 구간 → 길 이름
+  for (let k = 0; k < course.route.length - 1; k++) {
+    const d = distSeg(x, y, course.route[k], course.route[k + 1]);
+    if (!best || d < best.d) best = { d, k };
+  }
+  if (best && best.d < 60) parts.push(SEG_NAMES[best.k] || `구간 ${best.k + 1}`);
+  const near = (t, r) => course.items.filter((i) => i.t === t)
+    .map((i) => ({ i, d: Math.hypot(i.x - x, i.y - y) })).filter((o) => o.d < r).sort((a, b) => a.d - b.d)[0];
+  const cp = near("cp", 45), cw = near("cross", 35), ps = near("psign", 60);
+  if (cp) parts.push(`${cp.i.n}번 근처`);
+  if (cw) parts.push(cp ? "횡단보도 위" : "번호 없는 횡단보도");
+  if (ps && !cp) parts.push("주차 칸 근처");
+  if (!parts.length) parts.push("경로 밖");
+  return parts.join(" · ");
+}
+
+$("course").addEventListener("click", (e) => {
+  const svg = $("course"), p = svg.createSVGPoint();
+  p.x = e.clientX; p.y = e.clientY;
+  const q = p.matrixTransform(svg.getScreenCTM().inverse());
+  where = { x: Math.round(q.x), y: Math.round(q.y), label: whereLabel(q.x, q.y) };
+  $("whereText").textContent = where.label;
+  $("whereText").className = "";
+  drawCourse();
+});
+
+async function saveIssue() {
+  try {
+    const r = await fetch("/api/issue", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: $("issueKind").value, memo: $("issueMemo").value, where }) });
+    const j = await r.json();
+    toast(j.msg);
+    $("issueMemo").value = "";
+  } catch (e) { toast("서버 연결 안 됨"); }
+  loadIssues();
+}
+$("btnIssue").onclick = saveIssue;
+
+// 사건 기록 전부 지우기 (되돌릴 수 없어서 한 번 더 물어봄)
+$("btnIssueClear").onclick = async () => {
+  if (!issueList.length) { toast("지울 기록이 없어요"); return; }
+  if (!confirm(`사건 기록 ${issueList.length}개를 모두 지울까요?\n되돌릴 수 없어요. 필요하면 먼저 zip 으로 받아 두세요.`)) return;
+  try {
+    const j = await (await fetch("/api/issues/clear", { method: "POST" })).json();
+    toast(j.msg);
+  } catch (e) { toast("서버 연결 안 됨"); }
+  loadIssues();
+};
+
+function copyText(text) {   // http 주소에서도 되는 복사 (navigator.clipboard 는 https 에서만)
+  const ta = document.createElement("textarea");
+  ta.value = text; document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) { /* 무시 */ }
+  ta.remove();
+  return ok;
+}
+
+async function copyIssue(id) {
+  const text = await (await fetch(`/issue/${encodeURIComponent(id)}/report.md`)).text();
+  toast(copyText(text) ? "복사됨 → Claude 채팅에 붙여 넣기" : "복사 실패: zip 으로 받아 주세요");
+}
+
+// ── 주행 기록 목록 ──
+const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+function fmtDur(s) { return s == null ? "-" : `${Math.floor(s / 60)}분 ${s % 60}초`; }
+async function copyRun(id) {
+  const r = await fetch(`/run/${encodeURIComponent(id)}/summary.md`);
+  if (!r.ok) { toast("아직 요약이 없어요 (주행이 끝나면 생겨요)"); return; }
+  toast(copyText(await r.text()) ? "요약 복사됨 → Claude 채팅에 붙여 넣기" : "복사 실패: zip 으로 받아 주세요");
+}
+let runsKey = "";
+async function loadRuns() {
+  try {
+    const j = await (await fetch("/api/runs")).json();
+    $("runNow").innerHTML = j.current ? `<span class="bad">● 기록 중</span> ${esc(j.current)}` : "지금 기록 중인 주행 없음";
+    const key = JSON.stringify(j);
+    if (key === runsKey) return;   // 바뀐 게 없으면 다시 안 그림
+    runsKey = key;
+    $("runList").innerHTML = j.runs.map((r) => `
+      <li>
+        <div class="meta"><b>${esc(r.version || "버전없음")}</b> <span class="muted">${esc(r.start)}</span>
+          ${r.extra ? `<br><span class="warn">⚙ ${esc(r.extra)}</span>` : ""}<br>
+          ${r.running ? '<span class="bad">기록 중…</span>'
+                      : `${fmtDur(r.duration_s)} · 행동 ${r.n_acts}번 · ${r.distance_m} m · ${esc(r.reason)}`}
+          ${r.issues && r.issues.length ? ` · 📍 사건 ${r.issues.length}개` : ""}
+          ${r.model_file ? `<br><span class="muted">모델 지문 ${esc(r.model_file.md5)} (${esc(r.model_file.modified)})</span>` : ""}</div>
+        ${r.running ? "" : `<button onclick="copyRun('${esc(r.id)}')">📋 요약</button>
+        <a href="/run/${encodeURIComponent(r.id)}.zip" style="color:var(--accent);font-size:14px">⬇ zip</a>`}
+      </li>`).join("") || '<li class="muted">아직 주행 기록 없음 — 🚗 자율주행 ▶ 실행하면 자동으로 생겨요</li>';
+  } catch (e) { /* 서버 꺼짐 */ }
+}
+loadRuns();
+setInterval(loadRuns, 3000);
+
+async function loadIssues() {
+  try {
+    const j = await (await fetch("/api/issues")).json();
+    if (!$("issueKind").options.length) $("issueKind").innerHTML = j.kinds.map((k) => `<option>${k}</option>`).join("");
+    issueList = j.issues;
+    $("issueList").innerHTML = issueList.map((it, k) => `
+      <li>
+        ${it.images.includes("now.jpg") ? `<a href="/issue/${encodeURIComponent(it.id)}/now.jpg" target="_blank"><img src="/issue/${encodeURIComponent(it.id)}/now.jpg" alt="그때 화면"></a>` : ""}
+        <div class="meta"><b>${k + 1}. ${it.kind}</b> <span class="muted">${it.time.slice(11)}</span><br>
+          ${it.where ? it.where.label : '<span class="muted">위치 없음</span>'}${it.memo ? " · " + it.memo.replace(/</g, "&lt;") : ""}</div>
+        <button onclick="copyIssue('${it.id}')">📋 복사</button>
+      </li>`).join("") || '<li class="muted">아직 기록 없음</li>';
+    drawCourse();
+  } catch (e) { /* 서버 꺼짐 */ }
+}
+
+(async () => {
+  try { course = Object.assign({ items: [], route: [] }, await (await fetch("/api/course")).json()); } catch (e) { /* 지도 없음 */ }
+  drawCourse();
+  loadIssues();
+})();
+
+let recording = false;
+
+function li(label, value, cls) {
+  return `<li><span>${label}</span><span class="${cls}">${value}</span></li>`;
+}
+
+function render(s) {
+  recording = s.recording;
+  const modeName = s.mode === "capture" ? "촬영 모드" : s.mode === "arm" ? "팔과 함께 자율주행" : "자율주행";
+  const board = s.board_button || {};
+  const calibrating = board.restarting || starting;
+  const busy = !!s.phase || calibrating;                 // 준비 · 자이로 확인 · 보정 중
+  const driving = s.running && !s.waiting;               // 바퀴가 움직이는 주행 중
+  $("runPill").textContent = s.phase ? s.phase
+    : driving ? `${modeName} 실행 중 ${s.uptime}초`
+    : s.waiting ? (s.prepared ? `${modeName} 출발 대기 → ▶ 실행 또는 Button1` : "준비 중: 카메라 · 인식 켜는 중")
+    : calibrating ? "자이로 보정 중… 차를 건드리지 마세요"
+    : board.enabled ? (board.ready ? "▶ 실행 또는 Button1 대기" : `버튼 수신기: ${board.reason || "준비·오류 확인"}`) : "꺼짐";
+  $("mode").disabled = driving;                          // 출발 대기 중엔 설정을 바꿔 다시 준비할 수 있음
+  if (driving) { $("mode").value = s.mode; $("mode").onchange(); }
+
+  // 학습용 사진
+  const p = s.photo;
+  const labels = p.labels.includes(p.label) ? p.labels : [...p.labels, p.label];
+  const names = p.names || {};
+  $("labelBtns").innerHTML = labels.map((l) => `<button type="button" data-label="${esc(l)}" class="${l === p.label ? "on" : ""}"
+      title="${esc(l)}">${esc(names[l] || l)}<span class="n">${p.counts[l] || 0}</span></button>`).join("");
+  $("btnAuto").textContent = p.auto ? "⏹ 자동 촬영 끄기" : "🔁 자동 촬영 켜기";
+  $("btnAuto").className = p.auto ? "stop" : "";
+  $("btnBurst").disabled = p.busy;
+  $("photoInfo").textContent = `지금 라벨: ${names[p.label] || p.label} (${p.label}_0001.jpg …)` + (p.last ? ` · 마지막 저장: ${p.last}` : "")
+    + (p.auto ? ` · 건너뜀(흐림/같은 장면): ${p.skipped}` : "");
+  const total = Object.values(p.counts).reduce((a, b) => a + b, 0);
+  $("photoCounts").innerHTML = Object.keys(p.counts).length
+    ? Object.entries(p.counts).sort().map(([k, v]) => `<span class="pill">${k} ${v}</span>`).join(" ")
+      + ` <span class="muted">총 ${total}장</span>`
+    : '<span class="muted">아직 찍은 사진 없음</span>';
+  $("runPill").className = "pill" + (s.running ? " on" : "");
+  $("fakePill").hidden = !s.fake;
+  $("btnStart").disabled = driving || busy;
+  $("btnStart").textContent = s.waiting && s.prepared ? "▶ 출발" : "▶ 실행";
+  $("btnPrepare").disabled = s.running || busy || !board.enabled;  // 버튼 대기 서비스가 있을 때만
+  autoOn = !!board.auto;
+  $("btnAutoPrep").hidden = !board.enabled;
+  $("btnAutoPrep").textContent = autoOn ? "🔁 미리 켜기: 켬" : "⏸ 미리 켜기: 끔";
+  $("btnAutoPrep").className = autoOn ? "go" : "";
+  if (!starting && s.last_start) $("startNote").textContent = s.last_start;  // 버튼 출발 결과도 같은 칸에
+  $("btnStop").disabled = !s.running;
+  $("btnRec").textContent = s.recording ? "⏹ 녹화 멈추고 저장" : "⏺ 녹화 시작";
+  $("recBadge").style.display = s.recording ? "block" : "none";
+  $("recBadge").textContent = `● REC ${s.rec_sec}초`;
+  const cameraLive = s.camera && s.camera_age != null && s.camera_age < 2;
+  $("cam").style.visibility = cameraLive ? "visible" : "hidden";
+  $("camEmpty").style.display = cameraLive ? "none" : "grid";
+  $("camEmpty").innerHTML = calibrating ? "자이로 보정 중이에요. 차를 건드리지 마세요."
+    : board.enabled && !s.running
+    ? "▶ 실행(웹) 또는 보드 Button1을 누르면 카메라와 신호등 인식을 시작해요."
+    : s.running ? "카메라 준비 중이거나 영상이 끊겼어요. 상태와 로그를 확인해 주세요."
+    : "카메라 화면이 아직 없어요.<br>▶ 실행을 누르면 카메라도 같이 켜져요.";
+  renderCockpit(s);
+  renderGate(s);
+
+  const hints = [];
+  let html = "";
+  html += li("바퀴 보드 (/dev/rrc)", s.rrc ? "연결됨" : "없음", s.rrc ? "ok" : "bad");
+  if (!s.rrc) hints.push("바퀴 보드가 안 보여요 → 파이를 재부팅하세요 (sudo reboot)");
+  if (!s.env_ok) hints.push("setup.zsh 를 안 불러오고 켰어요 → web_ui 를 끄고\ncd ~/ros2_ws && source ./install/setup.zsh 후 다시 켜기");
+
+  for (const [key, n] of Object.entries(s.nodes)) {
+    let v, c;
+    if (n.count === 0) { v = s.running ? "없음" : "-"; c = s.running ? "bad" : "muted"; }
+    else if (n.count > 1) { v = `${n.count}개 (중복!)`; c = "warn"; }
+    else { v = "살아 있음"; c = "ok"; }
+    html += li(n.label, v, c);
+    if (n.count > 1) hints.push(`'${key}' 가 두 개 떠 있어요 → 파이 본체에서 ~/.stop_ros.sh 실행 후 다시 실행`);
+  }
+  html += li("카메라", s.camera ? (s.camera === "result" ? "인식 화면" : "원본 화면") : "없음",
+             s.camera ? "ok" : (s.running ? "warn" : "muted"));
+
+  if (s.died.length) {
+    html += li("죽은 프로그램", s.died.join(", "), "bad");
+    if (s.died.some((d) => d.includes("odom_publisher")))
+      hints.push("odom_publisher 가 죽었어요 → 바퀴가 안 움직여요.\n① ~/.stop_ros.sh ② /dev/rrc 확인 ③ 안 되면 재부팅");
+  }
+  $("statusList").innerHTML = html;
+  $("hint").textContent = hints.join("\n\n");
+
+  $("files").innerHTML = s.files.length
+    ? s.files.map((f) => `<li><a href="/rec/${encodeURIComponent(f.name)}">${f.name}</a> <span class="muted">${f.mb} MB</span></li>`).join("")
+    : '<li class="muted">아직 없음</li>';
+}
+
+async function refresh() {
+  try {
+    const s = await (await fetch("/api/status")).json();
+    render(s);
+  } catch (e) {
+    $("runPill").textContent = "서버 연결 안 됨";
+    $("runPill").className = "pill";
+  }
+}
+
+// 행동 칸: 맨 위 큰 글씨 = 지금, 아래 목록 = 최근 것부터
+function actClass(a) {
+  if (/정지|놓침/.test(a)) return "bad";
+  if (/우회전|주차|횡단보도|먼 선/.test(a)) return "warn";
+  return "ok";
+}
+function renderActs(acts) {
+  if (!acts.length) {
+    $("actNow").textContent = "아직 없음"; $("actNow").className = "act-now muted";
+    $("actList").innerHTML = ""; return;
+  }
+  const [, now] = acts[acts.length - 1];
+  $("actNow").textContent = now; $("actNow").className = "act-now " + actClass(now);
+  $("actList").innerHTML = acts.slice().reverse().map(([t, a]) =>
+    `<li><span class="t">${t}</span><span class="${actClass(a)}">${a.replace(/</g, "&lt;")}</span></li>`).join("");
+}
+$("logShort").onchange = () => refreshLog();
+
+async function refreshLog() {
+  try {
+    const j = await (await fetch("/api/log")).json();
+    const box = $("log");
+    const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 20;
+    // 숫자만 있는 줄(횡단보도 거리 0, 352 …)은 숨기기 → 중요한 줄이 잘 보이게
+    const lines = $("logShort").checked ? j.lines.filter((l) => !/\]: -?\d+(\.\d+)?$/.test(l)) : j.lines;
+    box.textContent = lines.join("\n");
+    if (atBottom) box.scrollTop = box.scrollHeight;
+    renderActs(j.acts || []);
+  } catch (e) { /* 서버 꺼짐 */ }
+}
+
+// ── 반반 화면 ──
+// 팔 미션 단계: 팔이 보내는 단계(phase) + 신호(cmd) 로 지금 위치를 정한다
+const ARM_STEPS = ["차 접근", "정지", "색 읽기", "집기", "넣기", "출발"];
+const PHASE_TEXT = { watch: "차를 기다리는 중", read: "공 색 읽는 중", pick: "공 집는 중", place: "바구니에 넣는 중",
+                     report: "결과 보내는 중", leave: "차가 떠나길 기다림" };
+const CMD_TEXT = { slow: "SLOW · 감속", stop: "STOP · 정지", go: "GO · 출발", fail: "FAIL · 실패 출발" };
+function armStep(a) {
+  const fresh = a.cmd_age != null && a.cmd_age < 20;
+  if (a.phase === "leave" || a.phase === "report" || (fresh && (a.cmd === "go" || a.cmd === "fail"))) return 5;
+  if (a.phase === "place") return 4;
+  if (a.phase === "pick") return 3;
+  if (a.phase === "read") return 2;
+  if (fresh && a.cmd === "stop") return 1;
+  if (fresh && a.cmd === "slow") return 0;
+  return -1;
+}
+function renderCockpit(s) {
+  // 🚗 차: 지금 하는 행동을 화면 위에 크게
+  const camLive = s.camera && s.camera_age != null && s.camera_age < 1.5;
+  $("carDot").className = "dot " + (camLive ? "live" : s.camera ? "stale" : "");
+  $("carSrc").textContent = s.camera ? (s.camera === "result" ? "인식 화면" : "원본 화면") : "카메라 없음";
+  const now = $("actNow").textContent;
+  const board = s.board_button || {};
+  $("carBig").textContent = s.phase ? s.phase
+    : s.waiting ? (s.prepared ? "출발 대기 — ▶ 실행 또는 Button1" : "준비 중: 카메라 · 인식 켜는 중")
+    : s.running ? (now && now !== "아직 없음" ? now : (s.mode === "capture" ? "촬영 모드" : "출발 준비"))
+    : (board.restarting || starting) ? "자이로 보정 중… 차를 건드리지 마세요"
+    : board.enabled ? (board.ready ? "▶ 실행(웹) 또는 Button1 로 시작" : "버튼 수신기 확인 필요") : "대기";
+  $("carBig").className = "big " + (s.running ? actClass(now) : "muted");
+  const d = s.drive_cmd;   // 바퀴 명령: x = 앞뒤 속도(m/s), z = 회전(rad/s, + 왼쪽)
+  $("gSpeed").textContent = d ? d.x.toFixed(2) : "–";
+  $("gSteer").textContent = d ? (Math.abs(d.z) < 0.02 ? "직진" : `${d.z > 0 ? "좌" : "우"} ${Math.abs(d.z).toFixed(2)}`) : "–";
+  $("gSteerBar").style.left = `calc(${50 - Math.max(-1, Math.min(1, (d ? d.z : 0) / 0.6)) * 50}% - 4px)`;
+  $("gTime").textContent = s.running ? `${Math.floor(s.uptime / 60)}:${String(s.uptime % 60).padStart(2, "0")}` : "–";
+  renderDepth(s.depth || {});
+  renderPark(s.park, s.depth || {});
+  const a = s.arm || {};
+  const cs =a.car_state && a.car_state_age != null && a.car_state_age < 10 ? a.car_state : null;
+  $("carState").hidden = !cs;
+  $("carState").textContent = cs === "stopped" ? "팔 앞 정지" : "팔 신호 · 주행";
+  $("carState").className = "sig " + (cs === "stopped" ? "stop" : "go");
+  // 관문: 팔과 함께 모드여야 팔의 stop · go 가 바퀴에 들어감. 그냥 자율주행이면 보기만
+  const gateOn = s.running && s.mode === "arm";
+  $("gatePill").hidden = !s.running || s.mode === "capture";
+  $("gatePill").textContent = gateOn ? "관문 켜짐 · 팔 신호대로 정지" : "관문 꺼짐 · 보기만";
+  $("gatePill").className = "sig " + (gateOn ? "go" : "slow");
+  $("gatePill").style.marginLeft = "6px";
+  // 🦾 팔: 단계 · 신호 · 기록
+  const armLive = a.camera_age != null && a.camera_age < 2;
+  const armAny = a.camera_age != null || a.phase || a.cmd;
+  $("armDot").className = "dot " + (armLive ? "live" : armAny ? "stale" : "");
+  $("armAge").textContent = armLive ? "실시간" : a.camera_age != null ? `${Math.round(a.camera_age)}초 전 화면`
+    : (armAny ? "화면 없음 · 신호만" : "연결 안 됨");
+  $("armEmpty").style.display = a.camera_age != null && a.camera_age < 10 ? "none" : "grid";
+  const step = armStep(a);
+  const failed = a.cmd === "fail" && step === 5;
+  $("armBig").textContent = PHASE_TEXT[a.phase] || (armAny ? "준비" : "대기");
+  $("armBig").className = "big " + (failed ? "bad" : step >= 1 && step <= 4 ? "warn" : step === 5 ? "ok" : "muted");
+  $("armSig").hidden = !(a.cmd && a.cmd_age != null && a.cmd_age < 20);
+  $("armSig").textContent = CMD_TEXT[a.cmd] || a.cmd || "";
+  $("armSig").className = "sig " + (a.cmd || "");
+  $("armSteps").innerHTML = ARM_STEPS.map((name, k) =>
+    `<div class="step ${k < step ? "done" : k === step ? "now" + (failed ? " bad" : "") : ""}"><i></i>${k === 5 && failed ? "실패 출발" : name}</div>`).join("");
+  const KIND = { phase: "단계", cmd: "팔→차", car: "차→팔" };
+  const word = (k, v) => k === "phase" ? (PHASE_TEXT[v] || v) : k === "cmd" ? (CMD_TEXT[v] || v) : v;
+  $("armLog").innerHTML = (a.events || []).slice().reverse().map(([t, k, v]) =>
+    `<li><span class="t">${esc(t)}</span>${KIND[k] || k} · ${esc(word(k, v))}</li>`).join("") || "<li>아직 신호 없음</li>";
+}
+
+// ── 🚦 관문 띠 ── 관문(arm_gate) 이 0.2초마다 보내는 상태. 2초 넘게 안 오면 '꺼짐'
+const GATE_MODE = { pass: ["통과", "go"], slow: ["감속", "slow"], hold: ["정지", "stop"] };
+// 🟦 깊이 카메라 거리: 물체마다 "P 1.23m · 우 0.18m", 측정 실패면 "P 측정 안 됨"
+const DEPTH_NAMES = { park: "P", crosswalk: "횡단보도", red: "빨간불", yellow: "노란불", green: "초록불",
+                      go: "직진", right: "우회전", corner_right: "모서리" };
+function renderDepth(dp) {
+  const live = dp.age != null && dp.age < 1.5;
+  $("depthCenter").textContent = !live ? "깊이 화면 없음"
+    : `앞 가운데 ${dp.center != null ? dp.center.toFixed(2) + "m" : "측정 안 됨"}`;
+  const box = $("depthItems");
+  box.textContent = "";
+  const items = live ? (dp.items || []) : [];
+  if (!items.length) { box.textContent = live ? "물체 없음" : ""; return; }
+  for (const it of items) {
+    const c = document.createElement("span");
+    c.className = "chip" + (it.cls === "park" ? " park" : "");
+    const name = DEPTH_NAMES[it.cls] || it.cls;
+    c.textContent = it.forward == null ? `${name} 측정 안 됨`
+      : `${name} ${it.forward.toFixed(2)}m · ${it.right >= 0 ? "우" : "좌"} ${Math.abs(it.right).toFixed(2)}m`;
+    c.title = `점수 ${it.score}, 상자 안 깊이 재진 비율 ${Math.round(it.valid * 100)}%`;
+    box.appendChild(c);
+  }
+}
+
+// 🅿️ ⑤ 주차 판단: 기준(P 깊이 / 횡단보도 / 찾는 중), 주차 자리까지 남은 거리, P 판 위치, 도착 뒤 옆걸음
+function renderPark(pk, dp) {
+  $("parkRow").hidden = !pk;
+  if (!pk) return;
+  const basis = $("parkBasis"), left = $("parkLeft"), info = $("parkInfo");
+  const liveP = ((dp.age != null && dp.age < 1.5) ? (dp.items || []) : []).find((i) => i.cls === "park" && i.forward != null);
+  const pNow = liveP ? `지금 P ${liveP.forward.toFixed(2)}m · ${liveP.right >= 0 ? "우" : "좌"} ${Math.abs(liveP.right).toFixed(2)}m` : "";
+  if (pk.arrived) {
+    basis.textContent = "도착 → 옆걸음"; basis.className = "chip done";
+    left.textContent = pk.arrived.side_cm != null ? `옆걸음 ${pk.arrived.side_cm}cm` : "옆걸음";
+    info.textContent = pk.arrived.p_right != null ? `P 옆 ${pk.arrived.p_right >= 0 ? "+" : ""}${pk.arrived.p_right.toFixed(2)}m` : "";
+    info.title = pk.arrived.text;
+    return;
+  }
+  basis.textContent = pk.basis ? `${pk.basis} 기준` : "주차 자리 찾는 중";
+  basis.className = "chip" + (pk.basis === "P 깊이" ? " depth" : pk.basis === "횡단보도" ? " cross" : "");
+  left.textContent = pk.remaining_cm != null ? `자리까지 ${Math.max(0, pk.remaining_cm)}cm` : "–";
+  info.textContent = [pk.sign_m != null ? `P 판 ⑤ ${pk.sign_m.toFixed(2)}m` : "",
+                      pk.path_m != null ? `⑤ ${pk.path_m.toFixed(2)}m 감` : "", pNow].filter(Boolean).join(" · ");
+}
+
+function renderGate(s) {
+  const g = s.gate || {};
+  const live = g.age != null && g.age < 2;
+  $("gateDot").className = "dot " + (live ? "live" : g.age != null ? "stale" : "");
+  const [name, cls] = live ? (GATE_MODE[g.mode] || [g.mode, "off"]) : ["꺼짐", "off"];
+  $("gateMode").textContent = name;
+  $("gateMode").className = "gmode " + cls;
+  let left = "";
+  if (live && g.mode === "hold" && g.left != null) left = `${Math.floor(g.for || 0)}초째 정지 · 안전장치로 출발까지 ${Math.ceil(g.left)}초`;
+  if (live && g.mode === "slow" && g.left != null) left = `최대 ${g.slow_speed} m/s · ${Math.ceil(g.left)}초 안에 stop 이 없으면 다시 통과`;
+  $("gateLeft").textContent = left;
+  const sp = (v) => (live && v ? v[0].toFixed(2) : "–");
+  $("gateIn").textContent = sp(g.in);
+  $("gateOut").textContent = sp(g.out);
+  let hint = "";
+  if (!live && s.running && s.mode === "drive") {
+    hint = "⚠ 관문 없이 주행 중 — 팔이 stop 을 보내도 차가 안 멈춰요. 팔과 같이 할 때는 모드에서 '🚗🦾 팔과 함께 자율주행' 으로 실행";
+  } else if (!live && s.running && s.mode === "arm") {
+    hint = "⚠ 팔과 함께 모드인데 관문 소식이 없어요 — 관문이 켜지는 중이거나, 차 Pi 에 관문이 설치 · 빌드 안 됨 (common/arm_gate README)";
+  } else if (!g.in && s.running) {
+    hint = "자율주행 속도가 관문으로 안 들어와요 — 자율주행이 관문 없이 켜졌을 수 있어요";
+  }
+  $("gateHint").textContent = hint;
+}
+
+// 카메라 연결이 끊기면 다시 붙기
+$("cam").onerror = () => setTimeout(() => ($("cam").src = "/stream?" + Date.now()), 2000);
+$("armCam").onerror = () => setTimeout(() => ($("armCam").src = "/stream/arm?" + Date.now()), 3000);
+
+refresh(); refreshLog();
+setInterval(refresh, 1000);
+setInterval(refreshLog, 2000);
+</script>
+</body>
+</html>

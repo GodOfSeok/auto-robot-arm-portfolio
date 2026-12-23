@@ -1,0 +1,26 @@
+# 팔 Pi 전원을 켜면 arm_node.py가 자동으로 실행되게 하는 설정 (systemd)
+# 전원 ON → 스스로 대기 자세로 가야 한다 (안 가면 -5)
+#
+# 설치 (팔 Pi에서 한 번만):
+#   1) 아래 User 와 경로를 팔 Pi에 맞게 고친다
+#   2) sudo cp so_arm.service /etc/systemd/system/
+#   3) sudo systemctl daemon-reload
+#   4) sudo systemctl enable --now so_arm
+# 상태 보기: systemctl status so_arm   /  기록 보기: journalctl -u so_arm -f
+# 손으로 테스트할 땐 먼저 멈추기: sudo systemctl stop so_arm (포트를 둘이 같이 못 씀)
+
+[Unit]
+Description=SO-ARM101 delivery mission (arm_node.py)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/auto-robot-arm/robot_arm/so_arm
+ExecStart=/bin/bash /home/pi/auto-robot-arm/robot_arm/so_arm/run_arm.sh
+# 프로그램이 죽으면 3초 뒤 다시 켠다 (USB가 늦게 잡히는 경우 포함)
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

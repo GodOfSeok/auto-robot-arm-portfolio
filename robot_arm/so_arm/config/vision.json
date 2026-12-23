@@ -1,0 +1,18 @@
+{
+  "_note": "숫자는 전부 임시값이다. 대기 자세 카메라 화면(python3 vision.py)을 보면서 맞추고, 대회장 조명에서 다시 맞춘다. 구역은 [x, y, 너비, 높이] 픽셀.",
+  "camera": {"index": 0, "width": 640, "height": 480, "flush_frames": 5},
+  "colors": {
+    "red": [[[0, 120, 70], [10, 255, 255]], [[170, 120, 70], [180, 255, 255]]],
+    "blue": [[[100, 150, 50], [130, 255, 255]]]
+  },
+  "road_roi": [0, 0, 640, 480],
+  "_road_exclude_note": "도로 화면에서 아예 보지 않을 구역 (받침대 옆 공 자리 등). 공을 포스트잇으로 읽으면 -20",
+  "road_exclude": [],
+  "stop_zone": [220, 160, 200, 160],
+  "basket_roi": [220, 160, 200, 160],
+  "check_roi": [160, 120, 320, 240],
+  "marker_min_area": 800,
+  "ball_min_area": 300,
+  "circle_threshold": 0.8,
+  "stable_frames": {"marker": 10, "ball": 5, "arrive": 3, "leave": 15}
+}

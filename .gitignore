@@ -1,0 +1,69 @@
+# ===== 비밀 정보 (절대 올리지 않기) =====
+.env
+.env.*
+*.pem
+*.key
+
+# ===== ROS2 빌드 결과물 (각자 다시 만들 수 있음) =====
+build/
+install/
+log/
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# ===== AI 모델 · 데이터 (용량이 큼 → 공유 드라이브 사용) =====
+*.pt
+*.pth
+*.onnx
+*.engine
+*.tflite
+datasets/
+data/raw/
+runs/
+wandb/
+# git clone 으로 받아 오는 YOLOv5 원본 (각자 받기)
+yolov5/
+
+# ===== Docker 이미지 파일 (수 GB) =====
+*.tar
+*.tar.gz
+
+# ===== 화면 출입증 등 개인 파일 =====
+.Xauthority
+
+# ===== 영상 · 녹화 =====
+*.mp4
+*.avi
+*.mov
+*.bag
+*.db3
+*.mcap
+
+# ===== 에디터 · OS =====
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== 웹 조종판 실행 기록 =====
+mobile_robot/web_ui/last_run.log
+mobile_robot/web_ui/recordings/
+mobile_robot/web_ui/photos/
+mobile_robot/web_ui/photos_download.zip
+mobile_robot/web_ui/capture_all.launch.py
+mobile_robot/web_ui/course_layout.json
+mobile_robot/web_ui/issues/
+mobile_robot/web_ui/issues_download.zip
+mobile_robot/web_ui/runs/
+mobile_robot/web_ui/run_download.zip
+
+# macOS 외장 디스크 부속 파일
+._*

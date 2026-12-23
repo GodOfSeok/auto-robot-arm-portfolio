@@ -1,0 +1,20 @@
+[Unit]
+Description=Breadboard RGB LED host server
+After=local-fs.target
+ConditionPathExists=/home/pi/ros2_ws/car_lights/lights/led_server.py
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/tmp
+Environment=PYTHONUNBUFFERED=1
+Environment=LG_WD=/tmp
+ExecStart=/usr/bin/python3 -u /home/pi/ros2_ws/car_lights/lights/led_server.py
+KillSignal=SIGINT
+TimeoutStopSec=5
+# GPIO 준비 실패로 종료 코드 0이 나와도 다시 시도한다.
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

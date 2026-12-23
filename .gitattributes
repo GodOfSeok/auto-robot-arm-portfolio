@@ -1,0 +1,12 @@
+# Windows와 리눅스(라즈베리파이)의 줄바꿈 차이로 생기는 가짜 충돌 방지
+# 저장소에는 항상 리눅스 방식(LF)으로 저장
+* text=auto eol=lf
+
+# 윈도우 전용 스크립트는 윈도우 방식 유지
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+
+# 이미지 등은 그대로
+*.png binary
+*.jpg binary
+*.cmd text eol=crlf

@@ -1,0 +1,28 @@
+{
+  "_note": "차와 팔이 주고받는 신호 약속 (docs/arm-car-interface.md). 두 팀이 같이 쓰는 값이라 Git 에 올린다. plan 을 A 또는 B 로 바꾸면 방식이 바뀐다.",
+  "plan": "A",
+  "domain_id": 1,
+  "repeat": 3,
+  "interval": 0.2,
+  "ack_timeout": 2.0,
+  "view": {
+    "_note": "차 web_ui 반반 화면용 (보여 주기만, 차를 움직이지 않음): 팔 카메라 화면(jpeg)과 지금 단계(watch · read · pick · place · report · leave)",
+    "image_topic": "/arm/view/compressed",
+    "phase_topic": "/arm/phase",
+    "fps": 5,
+    "width": 480
+  },
+  "A": {
+    "_note": "계획 A: 팔이 카메라로 차를 보고 신호를 보낸다",
+    "command_topic": "/arm/command",
+    "state_topic": "/car/state",
+    "words": {"stop": "stop", "slow": "slow", "go": "go", "fail": "fail"},
+    "car_states": {"stopped": "stopped", "moving": "moving"}
+  },
+  "B": {
+    "_note": "계획 B: 차가 ③에 스스로 멈추고 알린다. 팔은 결과만 보낸다",
+    "arrived_topic": "/delivery/arrived",
+    "result_topic": "/delivery/result",
+    "words": {"go": "done", "fail": "fail"}
+  }
+}

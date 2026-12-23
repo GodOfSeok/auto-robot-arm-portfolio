@@ -1,0 +1,3 @@
+# Pi address. It can change after the Pi reboots.
+# Check on the Pi:  hostname -I   then change ONLY the line below.
+192.0.2.10
